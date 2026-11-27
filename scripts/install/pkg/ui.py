@@ -52,6 +52,19 @@ class UserInterface:
                 print("\n入力が終了しました")
                 return False
 
+    def ask(self, message: str) -> str | None:
+        """
+        1行の文字列を入力してもらう
+
+        Returns:
+            入力された文字列（前後の空白は除く）。入力が終了・キャンセルされたら None
+        """
+        try:
+            return input(f"{message}: ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\n入力が終了しました")
+            return None
+
     def select_from_list(self, items: list, message: str) -> str | None:
         """
         リストから項目を選択

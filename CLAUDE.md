@@ -45,6 +45,7 @@ dotfiles/
 │   │   ├── backup_store.py   # Backup management
 │   │   ├── rollback_manager.py  # Rollback functionality
 │   │   ├── state.py          # Record of installed links (.install-state.json)
+│   │   ├── local_config.py   # Creates ~/.gitconfig_local on demand
 │   │   ├── logger.py         # Colored logging
 │   │   └── ui.py             # User interaction
 │   └── tests/          # Unit tests (unittest framework)
@@ -79,6 +80,10 @@ The installer uses a **Plan/Executor pattern**:
    - If a backup fails, the original file is left untouched and the entry counts as an error
    - Interactive rollback with file selection
 
+4. **Machine-local config** (`local_config.py`):
+   - After installing, asks whether to create `~/.gitconfig_local` if it is missing (company name/email, or a comment-only file to keep the personal default)
+   - With `--force` or `--dry-run`, only warns
+
 ### Core Components
 
 **Installation Script** (`scripts/install/pkg/`):
@@ -108,7 +113,7 @@ The installer uses a **Plan/Executor pattern**:
 - Automatic backup before any changes
 - Interactive rollback with change visualization
 - Absolute path symlinks for reliability
-- Comprehensive test suite (50 tests)
+- Comprehensive test suite (55 tests)
 
 ### Testing
 

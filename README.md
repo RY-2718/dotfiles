@@ -73,6 +73,12 @@ Zinit 本体の読み込み（`source /opt/homebrew/opt/zinit/zinit.zsh` など�
 brew install zinit fzf
 ```
 
+### git の名前とアドレス
+
+`source/.gitconfig` は、デフォルトで個人用の名前とアドレス（`source/.gitconfig_private`）を使います。
+会社のマシンでは `~/.gitconfig_local` に会社用の `[user]` と社内ホスト向けの設定を書きます。
+`~/.gitconfig_local` がなければ、`make install` の最後に作るかどうかを聞かれます。
+
 ## 開発
 
 ### 必要なツール（オプション）

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 from scripts.install.pkg.backup_store import BackupManager
+from scripts.install.pkg.local_config import ensure_gitconfig_local
 from scripts.install.pkg.logger import ColoredLogger
 from scripts.install.pkg.plan.builder import PlanBuilder
 from scripts.install.pkg.plan.executor import PlanExecutor
@@ -222,10 +223,13 @@ def main() -> int:
 
         if summary.total == 0:
             logger.success("処理が必要なファイルはありません")
+            if not args.dry_run:
+                ensure_gitconfig_local(dest_dir, ui, logger, interactive=not args.force)
             return 0
 
         # ドライランモード
         if args.dry_run:
+            ensure_gitconfig_local(dest_dir, ui, logger, interactive=False)
             logger.info("[DRY-RUN] 実際の処理は行われません")
             return 0
 
@@ -257,6 +261,9 @@ def main() -> int:
         print("=" * 60)
         print(f"適用: {report.applied}件")
         print(f"スキップ: {report.skipped}件")
+
+        ensure_gitconfig_local(dest_dir, ui, logger, interactive=not args.force)
+
         if report.errors > 0:
             print(f"エラー: {report.errors}件")
             return 1
