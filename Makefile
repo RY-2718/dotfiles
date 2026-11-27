@@ -1,4 +1,4 @@
-.PHONY: help test test-verbose install dry-run rollback clean lint format check
+.PHONY: help test test-verbose install dry-run rollback clean lint format check claude-plugins
 
 # デフォルトターゲット: ヘルプを表示
 help:
@@ -8,6 +8,7 @@ help:
 	@echo "  make install       - dotfilesをインストール"
 	@echo "  make dry-run       - インストールのプレビュー"
 	@echo "  make rollback      - 最新のバックアップからロールバック"
+	@echo "  make claude-plugins - Claude Code のプラグインをインストール"
 	@echo "  make lint          - コードの静的解析（ruff）"
 	@echo "  make format        - コードフォーマット（ruff）"
 	@echo "  make check         - lint + format確認"
@@ -32,6 +33,17 @@ dry-run:
 # ロールバック
 rollback:
 	@python3 install.py --rollback
+
+# Claude Code のプラグインをインストール
+# CLAUDE.md が参照している skill を提供するプラグインを入れる。インストール済みなら何もしない。
+# install.py に含めないのは、claude が入っていないマシンでも make install を通すため。
+claude-plugins:
+	@if ! command -v claude >/dev/null 2>&1; then \
+		echo "claude がインストールされていません。"; \
+		exit 1; \
+	fi
+	claude plugin marketplace add RY-2718/claude-code-plugins
+	claude plugin install workflow-kit@ry2718-plugins
 
 # コードの静的解析
 lint:

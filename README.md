@@ -22,6 +22,7 @@ make help           # 利用可能なコマンドを表示
 make install        # dotfilesをインストール
 make dry-run        # 変更内容をプレビュー
 make rollback       # バックアップから復元
+make claude-plugins # Claude Code のプラグインをインストール（make install の後に実行）
 make test           # テストを実行
 make test-v         # 詳細表示でテストを実行
 make coverage       # カバレッジ測定
@@ -110,3 +111,5 @@ make check          # lint + format確認
 - `source/` - ホームディレクトリにシンボリックリンクされる設定ファイル
 - `scripts/` - インストールスクリプトとテスト
 - `rollbacks/` - バックアップ
+- `vscode/` - プロジェクトごとにコピーして使う VS Code 用のファイル。インストールでは配置されない
+  - `markdown-light.css`：Markdown プレビューの見た目。`markdown.styles` はワークスペースからの相対パスしか効かないので、使いたいプロジェクトにコピーし、ワークスペースの設定の `markdown.styles` でそのパスを指定する
