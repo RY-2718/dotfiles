@@ -22,9 +22,9 @@ python3 -m unittest discover -s scripts/tests  # Run all tests
 ```
 
 ### Prerequisites
-The repository expects zplug to be installed:
+`.zshrc` loads plugins with Zinit and expects fzf. Zinit itself is sourced from the machine-local `~/.zshrc_local`.
 ```bash
-curl -sL --proto-redir -all,https https://raw.githubusercontent.com/zplug/installer/master/installer.zsh | zsh
+brew install zinit fzf
 ```
 
 ## Architecture and Structure

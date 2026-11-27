@@ -2,11 +2,12 @@
 alias rm='rm -i'
 alias cp='cp -aip'
 alias mv='mv -i'
-if [ "$(uname)" == 'Darwin' ]; then
-  alias ls='ls -G'
-elif [ "$(expr substr $(uname -s) 1 5)" == 'Linux' ]; then
-  alias ls='ls --color'
-fi
+# .zshrc と .bashrc の両方から読まれるので、zsh でも bash でも動く書き方にする
+# ([ ... == ... ] は zsh で `= not found` になる)
+case "$(uname -s)" in
+  Darwin) alias ls='ls -G' ;;
+  Linux)  alias ls='ls --color=auto' ;;
+esac
 alias ll='ls -l'
 alias la='ls -al'
 

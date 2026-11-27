@@ -17,7 +17,7 @@
 # キーバインド:
 #   Ctrl+R: 履歴検索 (fzf)
 #   Ctrl+T: ファイル検索 (fzf)
-#   Ctrl+G: ディレクトリ検索 + 移動 (fzf)
+#   Ctrl+G, Alt+C: ディレクトリ検索 + 移動 (fzf)
 #   ↑/↓:   部分一致履歴検索 (zsh-history-substring-search)
 #   →:     自動提案受け入れ (zsh-autosuggestions)
 #
@@ -41,56 +41,20 @@ setopt inc_append_history      # コマンド実行後すぐに追記
 # fzf - Fuzzy Finder Integration
 # ============================================================================
 #
-# 機能:
-#   Ctrl+R: 履歴をfuzzy検索 (プレビュー付き、リアルタイム絞り込み)
-#   Ctrl+T: ファイルをfuzzy検索 (ファイル内容のプレビュー付き)
-#   Ctrl+F: ディレクトリをfuzzy検索してcd移動
+# fzf 0.48 以降に入っている zsh 連携 (fzf --zsh) を使う。
+#   Ctrl+R: 履歴をfuzzy検索
+#   Ctrl+T: ファイルをfuzzy検索してコマンドラインに挿入 (内容のプレビュー付き)
+#           例: vim <Ctrl+T> → vim path/to/selected/file.txt
+#   Ctrl+G, Alt+C: ディレクトリをfuzzy検索してcd移動
 #
-if type fzf > /dev/null 2>&1; then
-    # 履歴検索 (Ctrl+R)
-    # 使い方: Ctrl+Rを押して文字を入力、↑↓で選択、Enterで実行
-    function fzf-history-search() {
-        local selected
-        selected=$(history -rn 1 | fzf --query="$LBUFFER" --height=40% --reverse --border)
-        if [[ -n "$selected" ]]; then
-            BUFFER="$selected"
-            CURSOR=$#BUFFER
-        fi
-        zle clear-screen
-    }
-
-    zle -N fzf-history-search
-    bindkey '^R' fzf-history-search
-
-    # ファイル検索 (Ctrl+T)
-    # 使い方: Ctrl+Tでファイル選択、選択したファイルパスがコマンドラインに挿入
-    # 例: vim <Ctrl+T> → vim ./path/to/selected/file.txt
-    function fzf-file-widget() {
-        local selected
-        selected=$(find . -type f 2>/dev/null | fzf --height=40% --reverse --border --preview='head -100 {}')
-        if [[ -n "$selected" ]]; then
-            LBUFFER="${LBUFFER}${selected}"
-        fi
-        zle clear-screen
-    }
-
-    zle -N fzf-file-widget
-    bindkey '^T' fzf-file-widget
-
-    # ディレクトリ検索 + 移動 (Ctrl+G)
-    function fzf-cd-widget() {
-        local selected
-        selected=$(find . -type d 2>/dev/null | fzf --height=40% --reverse --border)
-        if [[ -n "$selected" ]]; then
-            cd "$selected"
-            zle reset-prompt
-        fi
-        zle clear-screen
-    }
-
-    zle -N fzf-cd-widget
+# zsh-syntax-highlighting より前に定義する。あちらは読み込んだ時点のウィジェットを包むため。
+#
+if (( $+commands[fzf] )); then
+    export FZF_DEFAULT_OPTS='--height=40% --reverse --border'
+    export FZF_CTRL_T_OPTS="--walker=file,follow,hidden --preview='head -100 {}'"
+    source <(fzf --zsh)
+    # Alt+C は macOS のターミナルで押しにくいので、以前から使っている Ctrl+G にも割り当てる
     bindkey '^G' fzf-cd-widget
-
 else
     echo "🚨 fzfがインストールされていません。高機能な検索のためにインストールを推奨します。"
     echo "インストールコマンド: brew install fzf"
@@ -101,18 +65,8 @@ fi
 setopt no_beep
 setopt nonomatch
 
-# personal
-echo -ne "\033]0;$(pwd | rev | awk -F \/ '{print "/"$1"/"$2}'| rev)\007"
-function chpwd() { echo -ne "\033]0;$(pwd | rev | awk -F \/ '{print "/"$1"/"$2}'| rev)\007"}
-
 # grep color
-export GREP_COLOR="34;47"
 export GREP_COLORS="mt=34;47"
-
-# PATH settings
-if [ -d $HOME/bin ]; then
-    export PATH=$HOME/bin:$PATH
-fi
 
 # Source local file.
 if [[ -s "$HOME/.zshrc_local" ]]; then
@@ -160,8 +114,7 @@ alias tempspace=tmpspace
 #   - Enter: 選択確定
 #   - Ctrl+G: 補完キャンセル
 #
-autoload -Uz compinit
-compinit -u  # セキュリティチェックをスキップして高速化
+# compinit 自体は、プラグインが fpath に補完定義を追加した後 (Zinit の節の後) で実行する。
 
 # 基本的な補完設定
 zstyle ':completion:*' menu select                    # 補完候補をメニューで選択
@@ -208,10 +161,10 @@ zstyle ':completion:*:kill:*' force-list always
 #
 if command -v zinit >/dev/null 2>&1; then
     # プラグインの読み込み
+    # zsh-syntax-highlighting と zsh-history-substring-search は、
+    # compinit とウィジェット定義を終えた後に読む必要があるので、このファイルの末尾で読む
     zinit light zsh-users/zsh-autosuggestions              # コマンド自動提案
-    zinit light zsh-users/zsh-syntax-highlighting          # シンタックスハイライト
     zinit light zsh-users/zsh-completions                  # 追加補完定義
-    zinit light zsh-users/zsh-history-substring-search     # 履歴のsubstring検索
 
     # Pureプロンプトテーマの読み込み
     zinit ice pick"async.zsh" src"pure.zsh" # with zsh-async library that's bundled with it.
@@ -245,14 +198,6 @@ if command -v zinit >/dev/null 2>&1; then
     # zsh-autosuggestions の設定
     ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=240'              # 薄いグレーで表示
     ZSH_AUTOSUGGEST_STRATEGY=(history completion)        # 履歴と補完から提案
-
-    # zsh-history-substring-search のキーバインド設定
-    # ↑↓キーで入力中の文字列に基づく履歴検索
-    bindkey '^[[A' history-substring-search-up    # ↑キー
-    bindkey '^[[B' history-substring-search-down  # ↓キー
-
-    # 補完の再読み込み（zsh-completionsのため）
-    zinit cdreplay -q
 
     # pure が用いていない PROMPT を用いて表示をカスタマイズ
     RPROMPT='%F{15}%*%f'
@@ -299,3 +244,42 @@ make() {
   fi
   command make "$@"
 }
+
+# ============================================================================
+# 補完の初期化
+# ============================================================================
+#
+# プラグインが fpath に補完定義を追加し終えた後で実行する。
+# .zcompdump が 24 時間以内に更新されていれば、検査と再生成を省いて起動を速くする。
+# そのため新しく入れたコマンドの補完が出ないときは、rm ~/.zcompdump してシェルを開き直す。
+#
+autoload -Uz compinit
+() {
+    setopt local_options extended_glob
+    local dump=${ZDOTDIR:-$HOME}/.zcompdump
+    if [[ -n $dump(#qN.mh-24) ]]; then
+        compinit -C -d "$dump"
+    else
+        compinit -u -d "$dump"
+        touch "$dump"
+    fi
+}
+
+# ============================================================================
+# 最後に読むプラグイン
+# ============================================================================
+#
+# zsh-syntax-highlighting は、読み込んだ時点で定義済みのウィジェットを包むので最後に読む。
+# zsh-history-substring-search は、zsh-syntax-highlighting の後に読む必要がある。
+#
+if (( $+functions[zinit] )); then
+    # compinit より前に Zinit が預かっていた compdef を適用する
+    zinit cdreplay -q
+
+    zinit light zsh-users/zsh-syntax-highlighting          # シンタックスハイライト
+    zinit light zsh-users/zsh-history-substring-search     # 履歴のsubstring検索
+
+    # ↑↓キーで入力中の文字列に基づく履歴検索
+    bindkey '^[[A' history-substring-search-up    # ↑キー
+    bindkey '^[[B' history-substring-search-down  # ↓キー
+fi

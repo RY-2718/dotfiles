@@ -64,18 +64,13 @@ which python3      # /opt/homebrew/bin/python3 になること
 
 ⚠️ macOSシステムのPython (`/usr/bin/python3`) はPython 3.9で古いため非推奨
 
-### zplug
+### zsh のプラグイン
 
-[zplug](https://github.com/zplug/zplug) を導入する必要があります。
-
-```bash
-curl -sL --proto-redir -all,https https://raw.githubusercontent.com/zplug/installer/master/installer.zsh | zsh
-```
-
-### Submodule
+`.zshrc` は [Zinit](https://github.com/zdharma-continuum/zinit) でプラグインを読み込みます。
+Zinit 本体の読み込み（`source /opt/homebrew/opt/zinit/zinit.zsh` など）は、マシンごとに `~/.zshrc_local` に書きます。
 
 ```bash
-git submodule update --init --recursive
+brew install zinit fzf
 ```
 
 ## 開発
