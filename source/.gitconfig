@@ -1,5 +1,5 @@
 # どのマシンでも共通の設定。
-# 名前やメールアドレス、社内ホスト向けの設定などマシンごとに違うものは ~/.gitconfig_local に書く。
+# 社内ホスト向けの設定や会社用の名前とアドレスなど、マシンごとに違うものは ~/.gitconfig_local に書く。
 [core]
 	editor = nvim
 	autocrlf = false
@@ -23,7 +23,13 @@
 	pushf-skip = push --force-with-lease --force-if-includes -o ci.skip
 	preview-merge = "!f() { git merge \"$1\" --no-commit --no-ff; }; f"
 
-# マシンごとの設定。後に書いたものが優先されるので、共通の設定の後、個人リポジトリの判定の前に読む
+# 名前とアドレスのデフォルトは個人用にする。個人のマシンでは ~/.gitconfig_local を用意しなくてよい
+[include]
+	path = ~/.gitconfig_private
+
+# マシンごとの設定。会社のマシンでは、ここで名前とアドレスを会社用に上書きする。
+# ファイルがなければ git は黙って読み飛ばす。
+# 後に書いたものが優先されるので、デフォルトの後、個人リポジトリの判定の前に読む
 [include]
 	path = ~/.gitconfig_local
 
