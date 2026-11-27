@@ -1,0 +1,4 @@
+# 個人のリポジトリで使う名前とアドレス。.gitconfig の includeIf から読まれる
+[user]
+	name = RY_2718
+	email = ry.3607x5531@gmail.com

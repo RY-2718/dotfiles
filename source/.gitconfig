@@ -1,14 +1,37 @@
-[user]
-	name = RY_2718
-	email = ry.3607x5531@gmail.com
+# どのマシンでも共通の設定。
+# 名前やメールアドレス、社内ホスト向けの設定などマシンごとに違うものは ~/.gitconfig_local に書く。
 [core]
-	editor = vim
-    excludesfile = ~/.gitignore
+	editor = nvim
+	autocrlf = false
 [merge]
 	tool = vimdiff
+[mergetool]
+	keepBackup = false
 [commit]
 	template = ~/.gitmessage.txt
 [url "git@github.com:"]
-    pushInsteadOf = https://github.com/
+	pushInsteadOf = https://github.com/
 [url "git@bitbucket.org:"]
-    pushInsteadOf = https://bitbucket.org/
+	pushInsteadOf = https://bitbucket.org/
+[filter "lfs"]
+	required = true
+	clean = git-lfs clean -- %f
+	smudge = git-lfs smudge -- %f
+	process = git-lfs filter-process
+[alias]
+	pushf = push --force-with-lease --force-if-includes
+	pushf-skip = push --force-with-lease --force-if-includes -o ci.skip
+	preview-merge = "!f() { git merge \"$1\" --no-commit --no-ff; }; f"
+
+# マシンごとの設定。後に書いたものが優先されるので、共通の設定の後、個人リポジトリの判定の前に読む
+[include]
+	path = ~/.gitconfig_local
+
+# 個人のリポジトリ (GitHub の RY-2718) では、会社のマシンでも個人の名前とアドレスでコミットする。
+# clone した場所に依存しないよう、ディレクトリではなく origin などのリモートの URL で判定する
+[includeIf "hasconfig:remote.*.url:https://github.com/RY-2718/**"]
+	path = ~/.gitconfig_private
+[includeIf "hasconfig:remote.*.url:ssh://git@github.com/RY-2718/**"]
+	path = ~/.gitconfig_private
+[includeIf "hasconfig:remote.*.url:git@github.com:RY-2718/**"]
+	path = ~/.gitconfig_private

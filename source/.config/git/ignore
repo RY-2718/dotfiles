@@ -1,0 +1,15 @@
+# どのリポジトリでも無視するファイル (git が既定で読む場所なので core.excludesfile は設定しない)
+
+# macOS
+.DS_Store
+
+# IDE
+.idea/copilot/chatSessions/*
+
+# 個人用の作業ファイル
+.personal/
+ai_tmp/
+
+# LLM ツール
+**/.claude/settings.local.json
+.serena/
