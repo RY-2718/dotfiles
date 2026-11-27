@@ -182,7 +182,7 @@ def main() -> int:
             return 1
 
         # UI・ログ設定
-        ui = UserInterface()
+        ui = UserInterface(force_mode=args.force)
         logger = ColoredLogger(name="dotfiles_installer")
         if args.verbose:
             import logging
