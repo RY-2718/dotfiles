@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..state import link_points_into
 from .model import ActionType, InstallSpec, Plan, PlanEntry
 
 
 @dataclass
 class PlanBuilder:
-    """source directory の内容から Plan を生成するユーティリティ."""
+    """source directory の内容から Plan を生成するユーティリティ.
+
+    known_links には前回のインストールで張ったリンクの相対パスを渡す。
+    source/ から消えたファイルのリンクを PRUNE の対象として見つけるのに使う。
+    """
 
     source_dir: Path
     dest_dir: Path
+    known_links: Iterable[Path] = field(default_factory=tuple)
 
     def build(self) -> Plan:
         source_dir = self.source_dir
@@ -63,7 +70,52 @@ class PlanBuilder:
             spec = InstallSpec(source=source, relative_path=relative, dest=dest)
             entries.append(self._decide_action(spec))
 
+        for relative in self._find_stale_links():
+            entries.append(self._plan_prune(relative))
+
         return Plan(entries=entries)
+
+    def _find_stale_links(self) -> list[Path]:
+        """source/ 配下を指しているのにリンク先が消えたリンクを探す.
+
+        前回の記録に加えて、source/ と同じ構成のディレクトリの直下も調べる。
+        記録がない初回の実行でも、トップレベルの古いリンクは見つけられるようにするため。
+        """
+        candidates = {Path(p) for p in self.known_links}
+
+        scan_dirs = [self.dest_dir]
+        scan_dirs += [
+            self.dest_dir / d.relative_to(self.source_dir)
+            for d in self.source_dir.rglob("*")
+            if d.is_dir()
+        ]
+        for directory in scan_dirs:
+            if not directory.is_dir() or directory.is_symlink():
+                continue
+            for child in directory.iterdir():
+                if child.is_symlink():
+                    candidates.add(child.relative_to(self.dest_dir))
+
+        stale = []
+        for relative in sorted(candidates):
+            dest = self.dest_dir / relative
+            if dest.exists():
+                continue
+            if link_points_into(dest, self.source_dir):
+                stale.append(relative)
+        return stale
+
+    def _plan_prune(self, relative: Path) -> PlanEntry:
+        """source/ から消えたファイルを指すリンクの削除を計画する."""
+
+        dest = self.dest_dir / relative
+        return PlanEntry(
+            spec=InstallSpec(source=self.source_dir / relative, relative_path=relative, dest=dest),
+            action=ActionType.PRUNE,
+            message=f"source/ から消えたファイルへのリンクを削除 (→ {dest.readlink()})",
+            needs_confirmation=True,
+            needs_backup=True,
+        )
 
     @staticmethod
     def _plan_ensure_directory(spec: InstallSpec) -> PlanEntry:

@@ -15,7 +15,7 @@ class ActionType(Enum):
     SKIP = auto()
     CREATE = auto()
     UPDATE = auto()
-    BACKUP_ONLY = auto()
+    PRUNE = auto()
     ERROR = auto()
 
 
@@ -101,6 +101,10 @@ class PlanSummary:
     @property
     def updates(self) -> int:
         return self.counts.get(ActionType.UPDATE, 0)
+
+    @property
+    def prunes(self) -> int:
+        return self.counts.get(ActionType.PRUNE, 0)
 
     @property
     def skips(self) -> int:

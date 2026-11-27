@@ -194,5 +194,43 @@ class TestPlanBuilder(unittest.TestCase):
         self.assertEqual(str(creates[0].spec.relative_path), ".config/test.conf")
 
 
+class TestPlanBuilderPrune(unittest.TestCase):
+    """source/ から消えたファイルのリンクを見つけるテスト."""
+
+    def setUp(self):
+        self.test_dir = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self.test_dir.name)
+        self.source = self.tmp_path / "source"
+        self.dest = self.tmp_path / "dest"
+        self.source.mkdir()
+        self.dest.mkdir()
+
+    def tearDown(self):
+        self.test_dir.cleanup()
+
+    def _prunes(self, known=()):
+        plan = PlanBuilder(source_dir=self.source, dest_dir=self.dest, known_links=known).build()
+        return [e.spec.relative_path for e in plan.entries if e.action is ActionType.PRUNE]
+
+    def test_top_level_stale_link_found_without_record(self):
+        """記録がなくても、ホーム直下の古いリンクは見つける."""
+        (self.dest / ".old").symlink_to(self.source.resolve() / ".old")
+        self.assertEqual(self._prunes(), [Path(".old")])
+
+    def test_link_outside_source_is_ignored(self):
+        """source/ 以外を指す壊れたリンクは対象にしない."""
+        (self.dest / ".other").symlink_to(self.tmp_path / "elsewhere")
+        self.assertEqual(self._prunes(), [])
+
+    def test_nested_stale_link_needs_record(self):
+        """source/ に対応するディレクトリがない深い階層は、記録から見つける."""
+        nested = self.dest / ".claude" / "skills" / "gone"
+        nested.mkdir(parents=True)
+        (nested / "SKILL.md").symlink_to(self.source.resolve() / ".claude/skills/gone/SKILL.md")
+        self.assertEqual(self._prunes(), [])
+        known = [Path(".claude/skills/gone/SKILL.md")]
+        self.assertEqual(self._prunes(known), known)
+
+
 if __name__ == "__main__":
     unittest.main()

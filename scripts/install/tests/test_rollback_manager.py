@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scripts.install.pkg.backup_store import BackupManager
 from scripts.install.pkg.rollback_manager import RollbackManager
+from scripts.install.pkg.state import InstallState
 
 
 class MockUI:
@@ -201,7 +203,7 @@ class TestRollbackManager(unittest.TestCase):
         manager = RollbackManager(target_root=self.target_root, ui=ui)
 
         # エントリを列挙
-        entries = list(manager._iter_backup_entries(archive))
+        entries = list(manager.iter_backup_entries(archive))
 
         # 3つのエントリがあることを確認
         self.assertEqual(len(entries), 3)
@@ -262,6 +264,76 @@ class TestRollbackManager(unittest.TestCase):
         self.assertEqual((self.target_root / ".bashrc").read_text(), "# bashrc\n")
         self.assertEqual((self.target_root / ".vimrc").read_text(), "# vimrc\n")
         self.assertEqual((self.target_root / ".zshrc").read_text(), "# zshrc\n")
+
+
+class TestRollbackCreatedLinks(unittest.TestCase):
+    """インストールで新しく作ったリンクのロールバックのテスト."""
+
+    def setUp(self):
+        self.test_dir = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self.test_dir.name)
+        self.home = self.tmp_path / "home"
+        self.home.mkdir()
+        self.backup = BackupManager(rollbacks_root=self.tmp_path / "rollbacks")
+
+    def tearDown(self):
+        self.test_dir.cleanup()
+
+    def test_created_link_is_removed(self):
+        """作成記録にあるリンクを消し、記録ファイル自体は復元対象にしない."""
+        (self.home / ".new").symlink_to(self.tmp_path / "somewhere")
+        self.backup.record_created(Path(".new"))
+        archive = self.backup.current_dir
+
+        manager = RollbackManager(target_root=self.home, ui=MockUI())
+        self.assertEqual(list(manager.iter_backup_entries(archive)), [])
+        self.assertEqual(manager.preview(archive), [".new: リンクを削除"])
+
+        manager.restore_archive(archive, restore_all=True)
+        self.assertFalse((self.home / ".new").is_symlink())
+
+    def test_replaced_by_real_file_is_kept(self):
+        """作成後にユーザーが実ファイルへ置き換えたものは消さない."""
+        (self.home / ".new").write_text("mine\n")
+        self.backup.record_created(Path(".new"))
+
+        manager = RollbackManager(target_root=self.home, ui=MockUI())
+        manager.restore_archive(self.backup.current_dir, restore_all=True)
+        self.assertEqual((self.home / ".new").read_text(), "mine\n")
+
+
+class TestInstallState(unittest.TestCase):
+    """インストール済みリンクの記録のテスト."""
+
+    def setUp(self):
+        self.test_dir = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self.test_dir.name)
+        self.source = self.tmp_path / "source"
+        self.home = self.tmp_path / "home"
+        self.source.mkdir()
+        self.home.mkdir()
+        self.state = InstallState(path=self.tmp_path / "state.json")
+
+    def tearDown(self):
+        self.test_dir.cleanup()
+
+    def test_save_keeps_only_links_into_source(self):
+        (self.source / ".a").write_text("a\n")
+        (self.home / ".a").symlink_to(self.source / ".a")
+        (self.home / ".b").write_text("not a link\n")
+        (self.home / ".c").symlink_to(self.tmp_path / "elsewhere")
+
+        self.state.save(self.home, self.source, [Path(".a"), Path(".b"), Path(".c")])
+        self.assertEqual(self.state.load(self.home), [Path(".a")])
+
+    def test_load_ignores_other_dest(self):
+        (self.source / ".a").write_text("a\n")
+        (self.home / ".a").symlink_to(self.source / ".a")
+        self.state.save(self.home, self.source, [Path(".a")])
+        self.assertEqual(self.state.load(self.tmp_path / "other"), [])
+
+    def test_load_without_file(self):
+        self.assertEqual(self.state.load(self.home), [])
 
 
 if __name__ == "__main__":

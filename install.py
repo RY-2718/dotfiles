@@ -15,7 +15,11 @@ from scripts.install.pkg.logger import ColoredLogger
 from scripts.install.pkg.plan.builder import PlanBuilder
 from scripts.install.pkg.plan.executor import PlanExecutor
 from scripts.install.pkg.rollback_manager import RollbackManager
+from scripts.install.pkg.state import InstallState
 from scripts.install.pkg.ui import UserInterface
+
+# 前回張ったリンクの一覧. source/ から消えたファイルのリンクを次回削除するのに使う
+STATE_FILE_NAME = ".install-state.json"
 
 
 def create_argument_parser() -> argparse.ArgumentParser:
@@ -83,6 +87,79 @@ def create_argument_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def select_archive(rollbacks_dir: Path, requested: str, *, force: bool) -> Path | None:
+    """ロールバックに使うアーカイブを決める. 見つからない・キャンセルされたら None."""
+    if requested != "latest":
+        archive_path = rollbacks_dir / requested
+        if not archive_path.is_dir():
+            print(f"エラー: 指定されたバックアップが見つかりません: {archive_path}")
+            return None
+        return archive_path
+
+    archives = RollbackManager.list_archives(rollbacks_dir)
+    if not archives:
+        print("エラー: 利用可能なバックアップが見つかりません")
+        return None
+
+    if len(archives) == 1 or force:
+        print(f"最新のバックアップを選択: {archives[0].name}")
+        return archives[0]
+
+    print("\n利用可能なバックアップ:")
+    for i, archive in enumerate(archives, 1):
+        print(f"  {i}. {archive.name}")
+    print()
+
+    while True:
+        try:
+            choice = input(
+                f"ロールバックするバックアップを選択 (1-{len(archives)}, Enter=1): "
+            ).strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nキャンセルされました")
+            return None
+        try:
+            idx = int(choice or "1") - 1
+        except ValueError:
+            print("数字を入力してください")
+            continue
+        if 0 <= idx < len(archives):
+            return archives[idx]
+        print(f"1から{len(archives)}の数字を入力してください")
+
+
+def run_rollback(
+    args: argparse.Namespace,
+    *,
+    rollbacks_dir: Path,
+    dest_dir: Path,
+    ui: UserInterface,
+    logger: ColoredLogger,
+) -> int:
+    archive_path = select_archive(rollbacks_dir, args.rollback, force=args.force)
+    if archive_path is None:
+        return 1
+
+    rollback_manager = RollbackManager(target_root=dest_dir, ui=ui)
+
+    if args.dry_run:
+        print(f"\n[DRY-RUN] {archive_path.name} で行われる変更:")
+        for line in rollback_manager.preview(archive_path):
+            print(f"  - {line}")
+        print("\n[DRY-RUN] 実際の処理は行われません")
+        return 0
+
+    if not args.force and not ui.confirm(
+        f"{archive_path.name} からロールバックしますか？", default_yes=False
+    ):
+        print("キャンセルされました")
+        return 0
+
+    rollback_manager.restore_archive(archive_path, restore_all=args.force)
+    logger.success("ロールバック完了")
+    return 0
+
+
 def main() -> int:
     """メイン処理."""
     try:
@@ -114,92 +191,15 @@ def main() -> int:
 
         # ロールバックモード
         if args.rollback is not None:
-            if args.rollback == "latest":
-                # 利用可能なバックアップを一覧表示
-                archives = sorted(rollbacks_dir.glob("*"), reverse=True)
-                if not archives:
-                    print("エラー: 利用可能なバックアップが見つかりません")
-                    return 1
-
-                if len(archives) == 1:
-                    archive_path = archives[0]
-                    print(f"最新のバックアップからロールバック: {archive_path.name}")
-                else:
-                    # 複数ある場合は選択肢を表示
-                    print("\n利用可能なバックアップ:")
-                    for i, archive in enumerate(archives, 1):
-                        print(f"  {i}. {archive.name}")
-                    print()
-
-                    if args.force:
-                        # --force の場合は最新を自動選択
-                        archive_path = archives[0]
-                        print(f"最新のバックアップを選択: {archive_path.name}")
-                    else:
-                        # ユーザーに選択させる
-                        while True:
-                            try:
-                                choice = input(
-                                    f"ロールバックするバックアップを選択 (1-{len(archives)}, Enter=1): "
-                                ).strip()
-                                if not choice:
-                                    choice = "1"
-                                idx = int(choice) - 1
-                                if 0 <= idx < len(archives):
-                                    archive_path = archives[idx]
-                                    break
-                                print(f"1から{len(archives)}の数字を入力してください")
-                            except ValueError:
-                                print("数字を入力してください")
-                            except (KeyboardInterrupt, EOFError):
-                                print("\nキャンセルされました")
-                                return 0
-            else:
-                archive_path = rollbacks_dir / args.rollback
-                if not archive_path.exists():
-                    print(f"エラー: 指定されたバックアップが見つかりません: {archive_path}")
-                    return 1
-
-            # dry-run モード
-            if args.dry_run:
-                print(f"\n[DRY-RUN] {archive_path.name} から復元される予定のファイル:")
-                rollback_manager = RollbackManager(target_root=dest_dir, ui=ui)
-                for entry, info in rollback_manager._iter_backup_entries(archive_path):
-                    file_type = "symlink" if info == "symlink" else "file"
-                    current_file = dest_dir / entry
-
-                    # 現在の状態を表示
-                    if current_file.is_symlink():
-                        current_target = current_file.readlink()
-                        if info == "symlink":
-                            # バックアップのリンク先を取得
-                            link_file = archive_path / f"{entry}.link"
-                            backup_target = Path(link_file.read_text().strip())
-                            print(f"  - {entry}: {current_target} → {backup_target}")
-                        else:
-                            print(f"  - {entry}: symlink → file")
-                    elif current_file.exists():
-                        print(f"  - {entry}: file → {file_type}")
-                    else:
-                        print(f"  - {entry}: (新規作成) ← {file_type}")
-
-                print("\n[DRY-RUN] 実際の処理は行われません")
-                return 0
-
-            if not args.force and not ui.confirm(
-                f"{archive_path.name} からロールバックしますか？", default_yes=False
-            ):
-                print("キャンセルされました")
-                return 0
-
-            rollback_manager = RollbackManager(target_root=dest_dir, ui=ui)
-            rollback_manager.restore_archive(archive_path, restore_all=args.force)
-            logger.success("ロールバック完了")
-            return 0
+            return run_rollback(
+                args, rollbacks_dir=rollbacks_dir, dest_dir=dest_dir, ui=ui, logger=logger
+            )
 
         # Plan 生成
         logger.info("インストール計画を生成中...")
-        builder = PlanBuilder(source_dir=source_dir, dest_dir=dest_dir)
+        state = InstallState(path=repo_root / STATE_FILE_NAME)
+        known_links = state.load(dest_dir)
+        builder = PlanBuilder(source_dir=source_dir, dest_dir=dest_dir, known_links=known_links)
         plan = builder.build()
 
         # サマリー表示
@@ -245,6 +245,11 @@ def main() -> int:
         print("インストール実行中...")
         print("=" * 60)
         report = executor.execute(plan, dry_run=False)
+        state.save(
+            dest_dir,
+            source_dir,
+            [*known_links, *(entry.spec.relative_path for entry in plan.entries)],
+        )
 
         print()
         print("=" * 60)

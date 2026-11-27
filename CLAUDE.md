@@ -18,7 +18,7 @@ python3 install.py --rollback   # Restore from backup
 
 ### Testing
 ```bash
-python3 -m unittest discover -s scripts/tests  # Run all tests
+python3 -m unittest discover -s scripts/install/tests  # Run all tests
 ```
 
 ### Prerequisites
@@ -36,7 +36,7 @@ dotfiles/
 │   ├── .zshrc, .bashrc, etc.
 │   ├── .config/         # Application configs
 │   └── bin/, opt/, tools/  # Utility directories with READMEs
-├── scripts/
+├── scripts/install/
 │   ├── pkg/            # Installation script modules
 │   │   ├── plan/       # Plan generation (Builder pattern)
 │   │   │   ├── model.py      # Data models (InstallSpec, Plan, PlanEntry)
@@ -44,12 +44,14 @@ dotfiles/
 │   │   │   └── executor.py   # Plan executor
 │   │   ├── backup_store.py   # Backup management
 │   │   ├── rollback_manager.py  # Rollback functionality
+│   │   ├── state.py          # Record of installed links (.install-state.json)
 │   │   ├── logger.py         # Colored logging
 │   │   └── ui.py             # User interaction
 │   └── tests/          # Unit tests (unittest framework)
 ├── install.py          # Main installation script
 ├── rollbacks/          # Automatic backups (gitignored)
-└── iterm2/, vue/       # Additional configs
+├── .install-state.json # Links created by the last install (gitignored)
+└── iterm2/, vscode/    # Additional configs (not installed)
 ```
 
 ### Installation Strategy
@@ -59,6 +61,8 @@ The installer uses a **Plan/Executor pattern**:
 1. **Plan Generation** (`PlanBuilder`):
    - Scans `source/` directory
    - Determines actions for each file (CREATE/UPDATE/SKIP/ERROR)
+   - Finds stale links (PRUNE): symlinks pointing into `source/` whose target no longer exists.
+     Candidates come from `.install-state.json` plus a shallow scan of the destination directories that mirror `source/`
    - Checks for conflicts and existing files
    - Generates a `Plan` with ordered entries
 
@@ -71,16 +75,18 @@ The installer uses a **Plan/Executor pattern**:
 3. **Backup/Rollback** (`BackupManager`, `RollbackManager`):
    - Automatic timestamped backups in `rollbacks/YYYYMMDD_HHMMSS/`
    - Symlinks stored as `.link` files containing target path
+   - Newly created links are listed in `__created_links__.txt`; rollback removes them
+   - If a backup fails, the original file is left untouched and the entry counts as an error
    - Interactive rollback with file selection
 
 ### Core Components
 
-**Installation Script** (`scripts/pkg/`):
+**Installation Script** (`scripts/install/pkg/`):
 - **Model** (`plan/model.py`): Data classes for installation specs and plans
   - `InstallSpec`: Source file, destination path, relative path
   - `PlanEntry`: Action type, spec, message, confirmation flags
   - `Plan`: Collection of entries with summary
-  - `ActionType`: ENSURE_DIR, CREATE, UPDATE, SKIP, ERROR
+  - `ActionType`: ENSURE_DIR, SKIP, CREATE, UPDATE, PRUNE, ERROR
 - **Builder** (`plan/builder.py`): Generates installation plan from source directory
   - Scans `source/` directory recursively
   - Determines appropriate action for each file
@@ -102,19 +108,21 @@ The installer uses a **Plan/Executor pattern**:
 - Automatic backup before any changes
 - Interactive rollback with change visualization
 - Absolute path symlinks for reliability
-- Comprehensive test suite (21+ tests)
+- Comprehensive test suite (50 tests)
 
 ### Testing
 
-Tests are located in `scripts/tests/` and use Python's built-in `unittest` framework (no external dependencies):
+Tests are located in `scripts/install/tests/` and use Python's built-in `unittest` framework (no external dependencies):
 - `test_plan_builder.py` - Plan generation logic
 - `test_plan_executor.py` - Plan execution and backup
 - `test_rollback_manager.py` - Rollback functionality
 
 Run tests with:
 ```bash
-python3 -m unittest discover -s scripts/tests
+python3 -m unittest discover -s scripts/install/tests
 ```
+
+`test_logger.py` expects stdout to be a TTY (colors are disabled otherwise), so run the tests from a terminal.
 
 ### Development Notes
 

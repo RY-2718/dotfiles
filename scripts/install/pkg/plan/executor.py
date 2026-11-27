@@ -33,13 +33,11 @@ class PlanExecutor:
     def execute(self, plan: Plan, *, dry_run: bool = False) -> ExecutionReport:
         report = ExecutionReport()
 
-        if not dry_run and any(entry.needs_backup for entry in plan.entries):
-            self.backup_manager.start()
-
         for entry in plan.entries:
             try:
                 handled = self._handle_entry(entry, dry_run=dry_run)
-            except Exception as error:  # pragma: no cover - ログを出して続行
+            except Exception as error:
+                # バックアップの失敗もここに来る. そのエントリだけ諦めて残りを続ける
                 self.logger.error(f"処理中にエラー: {entry.spec.relative_path} - {error}")
                 report.errors += 1
                 continue
@@ -65,8 +63,11 @@ class PlanExecutor:
             self.logger.info(entry.describe())
             return False
 
-        if action in {ActionType.CREATE, ActionType.UPDATE, ActionType.BACKUP_ONLY}:
+        if action in {ActionType.CREATE, ActionType.UPDATE}:
             return self._process_file(entry, dry_run=dry_run)
+
+        if action is ActionType.PRUNE:
+            return self._prune_link(entry, dry_run=dry_run)
 
         self.logger.warning(f"未対応のアクション種別: {action}")
         return False
@@ -98,16 +99,17 @@ class PlanExecutor:
             self.logger.info(f"スキップ: {entry.spec.relative_path}")
             return False
 
-        if entry.needs_backup and dest_path.exists() or dest_path.is_symlink():
-            relative = entry.spec.relative_path
-            try:
+        relative = entry.spec.relative_path
+        existed = dest_path.exists() or dest_path.is_symlink()
+        if existed:
+            if entry.needs_backup:
+                # バックアップに失敗したら例外をそのまま上に投げ、元のファイルを消さずに残す
                 self.backup_manager.backup(dest_path, relative)
                 self.logger.info(f"バックアップ: {relative}")
-            except Exception as error:
-                self.logger.warning(f"バックアップ失敗: {relative} - {error}")
-
-        if dest_path.exists() or dest_path.is_symlink():
             dest_path.unlink()
+        else:
+            # リンクを張る前に記録する. 記録だけ残ってリンクがない状態はロールバック側で無視できる
+            self.backup_manager.record_created(relative)
 
         dest_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -119,4 +121,32 @@ class PlanExecutor:
             dest_path.symlink_to(source_path.resolve())
 
         self.logger.success(f"適用: {entry.spec.relative_path}")
+        return True
+
+    def _prune_link(self, entry: PlanEntry, *, dry_run: bool) -> bool:
+        dest_path = entry.spec.dest
+        relative = entry.spec.relative_path
+
+        if dry_run:
+            self.logger.info(f"[DRY-RUN] {entry.describe()}")
+            return False
+
+        if entry.needs_confirmation and not self.ui.confirm(
+            f"{relative} のリンクを削除しますか?", default_yes=True
+        ):
+            self.logger.info(f"スキップ: {relative}")
+            return False
+
+        if entry.needs_backup:
+            self.backup_manager.backup(dest_path, relative)
+        dest_path.unlink()
+        self.logger.success(f"削除: {relative}")
+
+        # リンクを消して空になったディレクトリも片付ける (例: ~/.claude/skills/<name>/)
+        dest_root = dest_path.parents[len(relative.parts) - 1]
+        parent = dest_path.parent
+        while parent != dest_root and parent.is_dir() and not any(parent.iterdir()):
+            parent.rmdir()
+            self.logger.info(f"空ディレクトリを削除: {parent.relative_to(dest_root)}")
+            parent = parent.parent
         return True

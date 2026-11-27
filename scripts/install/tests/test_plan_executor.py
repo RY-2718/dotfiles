@@ -6,10 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.install.pkg.backup_store import BackupManager
+from scripts.install.pkg.backup_store import CREATED_LINKS_FILE, BackupManager
 from scripts.install.pkg.logger import ColoredLogger
 from scripts.install.pkg.plan.builder import PlanBuilder
 from scripts.install.pkg.plan.executor import PlanExecutor
+from scripts.install.pkg.plan.model import ActionType
 from scripts.install.pkg.ui import UserInterface
 
 
@@ -317,8 +318,82 @@ class TestPlanExecutorEdgeCases(unittest.TestCase):
 
         executor.execute(plan, dry_run=False)
 
+        # 既存ファイルのバックアップは作らず、作成したリンクの記録だけを残す
         backup_dirs = list(self.rollbacks.glob("*"))
-        self.assertEqual(len(backup_dirs), 0)
+        self.assertEqual(len(backup_dirs), 1)
+        files = [p for p in backup_dirs[0].rglob("*") if p.is_file()]
+        self.assertEqual([p.name for p in files], [CREATED_LINKS_FILE])
+        recorded = set(files[0].read_text().splitlines())
+        self.assertIn(".bashrc", recorded)
+        self.assertIn(".config/subdir/nested.conf", recorded)
+
+
+class TestPlanExecutorSafety(unittest.TestCase):
+    """バックアップ失敗時と PRUNE のテスト."""
+
+    def setUp(self):
+        self.test_dir = tempfile.TemporaryDirectory()
+        self.tmp_path = Path(self.test_dir.name)
+        self.source = self.tmp_path / "source"
+        self.dest = self.tmp_path / "dest"
+        self.rollbacks = self.tmp_path / "rollbacks"
+        self.source.mkdir()
+        self.dest.mkdir()
+        self.rollbacks.mkdir()
+
+    def tearDown(self):
+        self.test_dir.cleanup()
+
+    def _executor(self, backup_manager: BackupManager | None = None) -> PlanExecutor:
+        ui = UserInterface()
+        ui.confirm = lambda msg, default_yes=True: True
+        return PlanExecutor(
+            ui=ui,
+            logger=ColoredLogger(name="test"),
+            backup_manager=backup_manager or BackupManager(rollbacks_root=self.rollbacks),
+        )
+
+    def test_keeps_original_when_backup_fails(self):
+        """バックアップに失敗したら既存ファイルを消さずにエラーとして数える."""
+        (self.source / ".bashrc").write_text("# new\n")
+        (self.dest / ".bashrc").write_text("# precious\n")
+
+        class FailingBackupManager(BackupManager):
+            def backup(self, source, relative_path):
+                raise OSError("disk full")
+
+        plan = PlanBuilder(source_dir=self.source, dest_dir=self.dest).build()
+        report = self._executor(FailingBackupManager(rollbacks_root=self.rollbacks)).execute(plan)
+
+        self.assertEqual(report.errors, 1)
+        bashrc = self.dest / ".bashrc"
+        self.assertFalse(bashrc.is_symlink())
+        self.assertEqual(bashrc.read_text(), "# precious\n")
+
+    def test_prune_removes_link_and_empty_dirs(self):
+        """source/ から消えたファイルのリンクを、空になった親ディレクトリごと消す."""
+        skill = self.source / ".claude" / "skills" / "old" / "SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("old\n")
+        (self.source / ".claude" / "CLAUDE.md").write_text("keep\n")
+
+        executor = self._executor()
+        executor.execute(PlanBuilder(source_dir=self.source, dest_dir=self.dest).build())
+        self.assertTrue((self.dest / ".claude" / "skills" / "old" / "SKILL.md").is_symlink())
+
+        skill.unlink()
+        skill.parent.rmdir()
+        (self.source / ".claude" / "skills").rmdir()
+
+        known = [Path(".claude/skills/old/SKILL.md"), Path(".claude/CLAUDE.md")]
+        plan = PlanBuilder(source_dir=self.source, dest_dir=self.dest, known_links=known).build()
+        prunes = [e for e in plan.entries if e.action is ActionType.PRUNE]
+        self.assertEqual([e.spec.relative_path for e in prunes], [known[0]])
+
+        report = self._executor().execute(plan)
+        self.assertEqual(report.errors, 0)
+        self.assertFalse((self.dest / ".claude" / "skills").exists())
+        self.assertTrue((self.dest / ".claude" / "CLAUDE.md").is_symlink())
 
 
 if __name__ == "__main__":
