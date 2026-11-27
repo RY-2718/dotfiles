@@ -1,8 +1,6 @@
 .DS_Store
 *~
 *.swp
-.vim/bundle
-.vim/.netrwhist
 
 # dotfiles install script
 install.log
