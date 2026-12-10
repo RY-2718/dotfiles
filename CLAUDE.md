@@ -52,7 +52,7 @@ dotfiles/
 ├── install.py          # Main installation script
 ├── rollbacks/          # Automatic backups (gitignored)
 ├── .install-state.json # Links created by the last install (gitignored)
-└── iterm2/, vscode/    # Additional configs (not installed)
+└── vscode/            # Additional configs (not installed)
 ```
 
 ### Installation Strategy

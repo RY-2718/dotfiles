@@ -1,0 +1,34 @@
+# --- 見た目・フォント ---
+theme = Japanesque
+font-family = "PlemolJP Console"
+font-size = 14
+
+# 新しく開くウィンドウの大きさ (文字数と行数)。iTerm2 で使っていた大きさに合わせた
+window-width = 102
+window-height = 25
+
+# iTerm2 で使っていた少しだけ透ける背景 (iTerm2 の Transparency 0.09 相当)
+background-opacity = 0.91
+
+# 分割したペインのうち、フォーカスのないほうを暗くする (iTerm2 の Dim inactive split panes 相当)
+unfocused-split-opacity = 0.6
+
+# 選択した文字列をクリップボードにコピーする (iTerm2 の Copy to pasteboard on selection 相当)。
+# macOS でのデフォルトは none で、選択してもコピーされない
+copy-on-select = clipboard
+
+# ssh 先のサーバーは Ghostty の TERM (xterm-ghostty) を知らないので、vim や tmux が
+# "unknown terminal type" で動かない。
+# ssh-terminfo は ssh 先に terminfo を入れ、それに失敗したら ssh-env が TERM を xterm-256color にする。
+# ここに書かなかった機能 (cursor や title) はデフォルトのまま有効になる
+shell-integration-features = ssh-env,ssh-terminfo
+
+# --- キー割り当て ---
+# Opt + Space でどこからでも Ghostty を表示/非表示 (アクセシビリティの許可が要る)
+keybind = global:opt+space=toggle_visibility
+
+# Cmd + Enter を現在の画面での最大化に変更
+keybind = cmd+enter=toggle_maximize
+
+# Cmd + Shift + O で背景の透過をオン/オフする (Opacity の O)
+keybind = cmd+shift+o=toggle_background_opacity
