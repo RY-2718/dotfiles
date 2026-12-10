@@ -15,11 +15,25 @@ make dry-run
 make test
 ```
 
+### 新しい Mac に入れる
+
+初期化した直後は `brew shellenv` が効いておらず、`python3` が macOS の Python 3.9 になる。
+`make` は Homebrew の Python を探して使うので、Homebrew さえ入っていればこの順で進められる。
+
+```bash
+# 1. Homebrew を入れる (https://brew.sh)
+# 2. マシンごとの設定 (~/.zshrc_local, ~/.zprofile_local, ~/.gitconfig_local, ~/.Brewfile_local) を置く
+make brew       # Brewfile と ~/.Brewfile_local のパッケージを入れる (python もここで入る)
+make install    # source/ をホームディレクトリにリンクする
+mise install    # ~/.config/mise/config.toml のツールを入れる
+```
+
 ### すべてのコマンド
 
 ```bash
 make help           # 利用可能なコマンドを表示
 make install        # dotfilesをインストール
+make brew           # Brewfile のパッケージを入れる
 make dry-run        # 変更内容をプレビュー
 make rollback       # バックアップから復元
 make claude-plugins # Claude Code のプラグインをインストール（make install の後に実行）

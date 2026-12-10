@@ -6,7 +6,7 @@ PYTHON ?= $(shell for p in python3 /opt/homebrew/bin/python3 /usr/local/bin/pyth
 		command -v $$p; break; \
 	fi; done)
 
-.PHONY: check-python help test test-verbose install dry-run rollback clean lint format check claude-plugins
+.PHONY: check-python help test test-verbose install dry-run rollback clean lint format check claude-plugins brew
 
 # デフォルトターゲット: ヘルプを表示
 help:
@@ -14,6 +14,7 @@ help:
 	@echo "  make test          - テストを実行"
 	@echo "  make test-v        - 詳細表示でテストを実行"
 	@echo "  make install       - dotfilesをインストール"
+	@echo "  make brew          - Brewfile (と ~/.Brewfile_local) のパッケージを入れる"
 	@echo "  make dry-run       - インストールのプレビュー"
 	@echo "  make rollback      - 最新のバックアップからロールバック"
 	@echo "  make claude-plugins - Claude Code のプラグインをインストール"
@@ -33,6 +34,18 @@ test-v: check-python
 # dotfilesインストール
 install: check-python
 	@$(PYTHON) install.py
+
+# Homebrew のパッケージを入れる
+# 共通の Brewfile と、マシンごとの ~/.Brewfile_local (あれば) の両方を入れる
+brew:
+	@if ! command -v brew >/dev/null 2>&1; then \
+		echo "brew がありません。https://brew.sh の手順で入れてください。"; \
+		exit 1; \
+	fi
+	brew bundle --file=Brewfile
+	@if [ -f "$$HOME/.Brewfile_local" ]; then \
+		brew bundle --file="$$HOME/.Brewfile_local"; \
+	fi
 
 # ドライラン
 dry-run: check-python
