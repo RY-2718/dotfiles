@@ -1,4 +1,12 @@
-.PHONY: help test test-verbose install dry-run rollback clean lint format check claude-plugins
+# Python 3.10 以降を探して使う。
+# 初期化直後の Mac では brew shellenv が効く前で、PATH の先頭が macOS の Python 3.9 (/usr/bin/python3) になるため、
+# PATH の python3 だけでなく Homebrew の Python も候補にする。PYTHON=... で上書きもできる。
+PYTHON ?= $(shell for p in python3 /opt/homebrew/bin/python3 /usr/local/bin/python3; do \
+	if command -v $$p >/dev/null 2>&1 && $$p -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then \
+		command -v $$p; break; \
+	fi; done)
+
+.PHONY: check-python help test test-verbose install dry-run rollback clean lint format check claude-plugins
 
 # デフォルトターゲット: ヘルプを表示
 help:
@@ -15,24 +23,24 @@ help:
 	@echo "  make clean         - 一時ファイルを削除"
 
 # テスト実行
-test:
-	@python3 -m unittest discover -s scripts/install/tests
+test: check-python
+	@$(PYTHON) -m unittest discover -s scripts/install/tests
 
 # 詳細表示でテスト実行
-test-v:
-	@python3 -m unittest discover -s scripts/install/tests -v
+test-v: check-python
+	@$(PYTHON) -m unittest discover -s scripts/install/tests -v
 
 # dotfilesインストール
-install:
-	@python3 install.py
+install: check-python
+	@$(PYTHON) install.py
 
 # ドライラン
-dry-run:
-	@python3 install.py --dry-run
+dry-run: check-python
+	@$(PYTHON) install.py --dry-run
 
 # ロールバック
-rollback:
-	@python3 install.py --rollback
+rollback: check-python
+	@$(PYTHON) install.py --rollback
 
 # Claude Code のプラグインをインストール
 # CLAUDE.md が参照している skill を提供するプラグインを入れる。インストール済みなら何もしない。
@@ -84,3 +92,10 @@ clean:
 	@find . -type d -name "*.egg-info" -exec rm -rf {} + 2>/dev/null || true
 	@rm -f install.log 2>/dev/null || true
 	@echo "✓ クリーンアップ完了"
+
+# Python 3.10 以降が見つからなければ、入れ方を示して止める
+check-python:
+	@if [ -z "$(PYTHON)" ]; then \
+		echo "Python 3.10 以降が見つかりません。brew install python を実行してください。"; \
+		exit 1; \
+	fi
