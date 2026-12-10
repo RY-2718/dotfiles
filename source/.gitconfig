@@ -3,6 +3,8 @@
 [core]
 	editor = nvim
 	autocrlf = false
+	# 日本語のファイル名を "\346\227\245..." のようにエスケープせず、そのまま表示する
+	quotepath = false
 [merge]
 	tool = vimdiff
 [mergetool]
