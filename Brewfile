@@ -72,6 +72,8 @@ cask "karabiner-elements"
 cask "orbstack"       # Docker Desktop の代わり
 cask "clipy"
 cask "font-plemol-jp"   # Ghostty で使うフォント
+# Retina ではない外部ディスプレイを HiDPI (2 倍) で描かせ、文字のにじみをなくす
+cask "betterdisplay"
 
 # ----------------------------------------------------------------------------
 # Go のツール
