@@ -1,5 +1,9 @@
 # --- 見た目・フォント ---
-theme = Japanesque
+# ~/.config/ghostty/themes/Japanesque-kai を読む。
+# Ghostty にも同名の Japanesque が入っているが、iTerm2 で使っていた色とは背景も各色も違う
+theme = Japanesque-kai
+# 太字の文字を明るい色 (palette の 8〜15) で描く (iTerm2 の Brighten bold text 相当)
+bold-color = bright
 font-family = "PlemolJP Console"
 font-size = 14
 

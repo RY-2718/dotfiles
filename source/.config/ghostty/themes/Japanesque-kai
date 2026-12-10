@@ -1,0 +1,25 @@
+# iTerm2 で使っていた Japanesque-kai (Japanesque の背景を #282828 にし、色を落ち着かせた自作版)。
+# iTerm2 の設定は色を Display P3 で持っているので、sRGB に変換した値を書いている。
+# Ghostty は設定の色を sRGB として解釈する (window-colorspace のデフォルト) ため、こうすると iTerm2 と同じ色で表示される
+palette = 0=#444945
+palette = 1=#da5774
+palette = 2=#8cc16e
+palette = 3=#eebf36
+palette = 4=#5cabdc
+palette = 5=#b595cf
+palette = 6=#44aabb
+palette = 7=#e0e0db
+palette = 8=#6c6e6c
+palette = 9=#dba2b5
+palette = 10=#898f39
+palette = 11=#8b6c3d
+palette = 12=#126c8c
+palette = 13=#7458a2
+palette = 14=#87c7d4
+palette = 15=#fdfdfb
+background = #282828
+foreground = #f9f8f0
+cursor-color = #f1d661
+cursor-text = #444945
+selection-background = #196b8a
+selection-foreground = #f9f8f0
