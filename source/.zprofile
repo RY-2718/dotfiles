@@ -8,6 +8,15 @@ for _brew in /opt/homebrew/bin/brew /usr/local/bin/brew /home/linuxbrew/.linuxbr
 done
 unset _brew
 
+# mise で入れたツールの shims を PATH に通す。
+# 対話シェルでは .zshrc の `mise activate` が上書きするが、VS Code などが起こすログインシェルのためにここでも通す
+if (( $+commands[mise] )); then
+    eval "$(mise activate zsh --shims)"
+fi
+
+# ripgrep の設定ファイル
+export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/config"
+
 # Source local file.
 if [[ -s "$HOME/.zprofile_local" ]]; then
     source "$HOME/.zprofile_local"

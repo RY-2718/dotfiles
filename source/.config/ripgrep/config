@@ -1,0 +1,8 @@
+# ripgrep の設定。RIPGREP_CONFIG_PATH (.zprofile で設定) から読まれる
+# 1 行に 1 つのオプションを書く
+
+# 小文字だけなら大文字小文字を区別せず、大文字を含めば区別する
+--smart-case
+# 隠しファイルも探す (.github/ や .env.example など)。.git の中は除く
+--hidden
+--glob=!.git/

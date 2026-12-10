@@ -18,6 +18,10 @@
 	clean = git-lfs clean -- %f
 	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
+# delta の表示の設定。delta を使うかどうかは .zshrc の GIT_PAGER で決める
+[delta]
+	navigate = true
+	line-numbers = true
 [alias]
 	pushf = push --force-with-lease --force-if-includes
 	pushf-skip = push --force-with-lease --force-if-includes -o ci.skip

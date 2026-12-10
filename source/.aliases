@@ -10,6 +10,12 @@ case "$(uname -s)" in
 esac
 alias ll='ls -l'
 alias la='ls -al'
+# eza があれば ls の代わりに使う。ll と la では各ファイルの git の状態も出る
+if type eza >/dev/null 2>&1; then
+    alias ls='eza'
+    alias ll='eza -l --git'
+    alias la='eza -la --git'
+fi
 
 alias vmstat='vmstat -t'
 alias relogin='exec $SHELL -l'

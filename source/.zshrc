@@ -52,6 +52,15 @@ setopt inc_append_history      # コマンド実行後すぐに追記
 if (( $+commands[fzf] )); then
     export FZF_DEFAULT_OPTS='--height=40% --reverse --border'
     export FZF_CTRL_T_OPTS="--walker=file,follow,hidden --preview='head -100 {}'"
+    # fd と bat があれば使う。fd は .gitignore に書いたファイルを候補から外し、bat はプレビューに色を付ける
+    if (( $+commands[fd] )); then
+        export FZF_DEFAULT_COMMAND='fd --type f --hidden --follow --exclude .git'
+        export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+        export FZF_ALT_C_COMMAND='fd --type d --hidden --follow --exclude .git'
+    fi
+    if (( $+commands[bat] )); then
+        export FZF_CTRL_T_OPTS="--walker=file,follow,hidden --preview='bat --color=always --style=numbers --line-range=:100 {}'"
+    fi
     source <(fzf --zsh)
     # Alt+C は macOS のターミナルで押しにくいので、以前から使っている Ctrl+G にも割り当てる
     bindkey '^G' fzf-cd-widget
@@ -67,6 +76,17 @@ setopt nonomatch
 
 # grep color
 export GREP_COLORS="mt=34;47"
+
+# mise で入れたツールを、ディレクトリの .tool-versions や mise.toml に合わせて切り替える
+if (( $+commands[mise] )); then
+    eval "$(mise activate zsh)"
+fi
+
+# git の diff を delta で表示する。
+# .gitconfig の core.pager に書くと delta のないマシンで git が壊れるので、あるときだけ環境変数で指定する
+if (( $+commands[delta] )); then
+    export GIT_PAGER=delta
+fi
 
 # Source local file.
 if [[ -s "$HOME/.zshrc_local" ]]; then
