@@ -6,7 +6,7 @@ PYTHON ?= $(shell for p in python3 /opt/homebrew/bin/python3 /usr/local/bin/pyth
 		command -v $$p; break; \
 	fi; done)
 
-.PHONY: check-python help test test-verbose install dry-run rollback clean lint format check claude-plugins brew
+.PHONY: check-python help test test-verbose install dry-run rollback clean lint format check claude-plugins brew karabiner
 
 # デフォルトターゲット: ヘルプを表示
 help:
@@ -15,6 +15,7 @@ help:
 	@echo "  make test-v        - 詳細表示でテストを実行"
 	@echo "  make install       - dotfilesをインストール"
 	@echo "  make brew          - Brewfile (と ~/.Brewfile_local) のパッケージを入れる"
+	@echo "  make karabiner     - ~/.config/karabiner を dotfiles の karabiner/ にリンクする"
 	@echo "  make dry-run       - インストールのプレビュー"
 	@echo "  make rollback      - 最新のバックアップからロールバック"
 	@echo "  make claude-plugins - Claude Code のプラグインをインストール"
@@ -32,8 +33,13 @@ test-v: check-python
 	@$(PYTHON) -m unittest discover -s scripts/install/tests -v
 
 # dotfilesインストール
+# Karabiner の設定はディレクトリごとリンクする必要があり install.py では扱えないので、続けて make karabiner を実行する。
+# Karabiner-Elements が入っていないマシン (Linux など) では飛ばす
 install: check-python
 	@$(PYTHON) install.py
+	@if [ -d /Applications/Karabiner-Elements.app ]; then \
+		$(MAKE) --no-print-directory karabiner; \
+	fi
 
 # Homebrew のパッケージを入れる
 # 共通の Brewfile と、マシンごとの ~/.Brewfile_local (あれば) の両方を入れる
@@ -45,6 +51,31 @@ brew:
 	brew bundle --file=Brewfile
 	@if [ -f "$$HOME/.Brewfile_local" ]; then \
 		brew bundle --file="$$HOME/.Brewfile_local"; \
+	fi
+
+# Karabiner-Elements の設定を dotfiles の karabiner/ にリンクする。
+# karabiner.json だけをリンクすると、Karabiner が変更を検知できず設定を読み直さないので、ディレクトリごとリンクする
+# (https://karabiner-elements.pqrs.org/docs/manual/misc/configuration-file-path/)。
+# install.py はファイル単位でリンクを張るので、ここで別に扱う。
+# 既に実ディレクトリがあれば、消さずに karabiner.bak-<日時> へ移してからリンクする。
+# リンクした後は、Karabiner が新しい場所の karabiner.json を見張るよう再起動する。
+# サービス名はバージョンで変わる (Karabiner-Elements 17 では末尾に -v3 が付く) ので、決め打ちせずに探す
+karabiner:
+	@if [ -L "$(HOME)/.config/karabiner" ]; then \
+		echo "~/.config/karabiner は既にリンクです"; \
+	else \
+		if [ -e "$(HOME)/.config/karabiner" ]; then \
+			mv "$(HOME)/.config/karabiner" "$(HOME)/.config/karabiner.bak-$$(date +%Y%m%d%H%M%S)"; \
+		fi; \
+		mkdir -p "$(HOME)/.config"; \
+		ln -s "$(CURDIR)/karabiner" "$(HOME)/.config/karabiner"; \
+		service=$$(launchctl list | awk '/org\.pqrs\.service\.agent\.Karabiner-Console-User-Server/ {print $$3; exit}'); \
+		if [ -n "$$service" ]; then \
+			launchctl kickstart -k gui/$$(id -u)/$$service; \
+		else \
+			echo "Karabiner のサービスが見つかりません。Karabiner-Elements を起動し直してください"; \
+		fi; \
+		echo "~/.config/karabiner をリンクしました"; \
 	fi
 
 # ドライラン

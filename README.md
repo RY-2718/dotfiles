@@ -25,6 +25,7 @@ make test
 # 2. マシンごとの設定 (~/.zshrc_local, ~/.zprofile_local, ~/.gitconfig_local, ~/.Brewfile_local) を置く
 make brew       # Brewfile と ~/.Brewfile_local のパッケージを入れる (python もここで入る)
 make install    # source/ をホームディレクトリにリンクする
+                # Karabiner-Elements が入っていれば ~/.config/karabiner も karabiner/ にリンクする
 mise install    # ~/.config/mise/config.toml のツールを入れる
 ```
 
@@ -34,6 +35,7 @@ mise install    # ~/.config/mise/config.toml のツールを入れる
 make help           # 利用可能なコマンドを表示
 make install        # dotfilesをインストール
 make brew           # Brewfile のパッケージを入れる
+make karabiner      # Karabiner-Elements の設定をリンクする
 make dry-run        # 変更内容をプレビュー
 make rollback       # バックアップから復元
 make claude-plugins # Claude Code のプラグインをインストール（make install の後に実行）

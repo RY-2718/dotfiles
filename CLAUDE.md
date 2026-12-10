@@ -52,6 +52,7 @@ dotfiles/
 ├── install.py          # Main installation script
 ├── rollbacks/          # Automatic backups (gitignored)
 ├── .install-state.json # Links created by the last install (gitignored)
+├── karabiner/         # Karabiner-Elements config (linked as a directory by `make karabiner`)
 └── vscode/            # Additional configs (not installed)
 ```
 
