@@ -1,0 +1,10 @@
+# どのマシンでも、どのディレクトリでも使うツール。
+# プロジェクトの mise.toml や .tool-versions で指定したバージョンは、こちらより優先される。
+# マシンごとに違うツールは ~/.config/mise/conf.d/local.toml に書く (mise が自動で一緒に読む)。
+#
+# npm で配られている CLI も Homebrew ではなくここで入れる。
+# Homebrew で入れると依存で Homebrew の Node も入り、PATH に Node と npm が2組並ぶため。
+[tools]
+node = "lts"
+pnpm = "latest"
+"npm:@devcontainers/cli" = "latest"

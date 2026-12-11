@@ -15,8 +15,9 @@ brew "tmux"
 # ----------------------------------------------------------------------------
 # 言語とバージョン管理
 # ----------------------------------------------------------------------------
-# node, uv, kubectl などは mise で入れる (グローバルは ~/.config/mise/config.toml、
-# プロジェクトごとは .tool-versions か mise.toml)
+# node, uv, kubectl や、npm で配られている CLI (devcontainer など) は mise で入れる
+# (どのマシンでも使うものは source/.config/mise/config.toml、マシンごとのものは
+# ~/.config/mise/conf.d/local.toml、プロジェクトごとのものは mise.toml か .tool-versions)
 brew "mise"
 brew "python"         # dotfiles のインストーラーなど、mise の外で使う Python
 brew "go"
@@ -56,7 +57,6 @@ brew "telnet"
 brew "rclone"
 brew "graphviz"
 brew "clang-format"
-brew "devcontainer"
 
 # ----------------------------------------------------------------------------
 # アプリ
