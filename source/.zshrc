@@ -99,7 +99,10 @@ code() {
     if (( $+commands[mise] && $+commands[jq] )); then
         profile=$(mise env -C "$dir" --json 2>/dev/null | jq -r '.VSCODE_PROFILE // empty')
     fi
-    command code ${profile:+--profile "$profile"} "${ws[1]:-$dir}"
+    # zsh は変数展開を単語に分けないので、--profile と値は配列で別々の引数にする
+    local opts=()
+    [[ -n $profile ]] && opts=(--profile "$profile")
+    command code "${opts[@]}" "${ws[1]:-$dir}"
 }
 
 # git の diff を delta で表示する。
