@@ -14,6 +14,12 @@ if (( $+commands[mise] )); then
     eval "$(mise activate zsh --shims)"
 fi
 
+# go install で入れたコマンド (Brewfile の go "..." も含む) の置き場。
+# `go env GOPATH` は呼ぶたびに go を起動するので、go と同じ既定値を自分で組み立てる
+if (( $+commands[go] )); then
+    path+=("${GOBIN:-${GOPATH:-$HOME/go}/bin}")
+fi
+
 # ripgrep の設定ファイル
 export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/config"
 
