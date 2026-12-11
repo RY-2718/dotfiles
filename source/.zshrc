@@ -193,18 +193,25 @@ if command -v zinit >/dev/null 2>&1; then
     # gcloud のアクティブプロジェクトをプロンプトに表示
     # `gcloud config get-value project` は Python 起動を伴い数百msかかるため使わず、
     # configuration ファイルを直接読んでサブプロセスコストを避けている。
+    # gcloud は CLOUDSDK_* 環境変数を設定ファイルより優先するので、ここでも環境変数を先に見る。
+    # mise の [env] でディレクトリごとに configuration を切り替えたときに、プロンプトの表示を合わせるため。
     if command -v gcloud >/dev/null 2>&1; then
         autoload -Uz add-zsh-hook
 
         _gcloud_prompt_project=
         _gcloud_prompt_update() {
-            local active_config config_file
-            active_config=$(<~/.config/gcloud/active_config) 2>/dev/null
+            if [[ -n "$CLOUDSDK_CORE_PROJECT" ]]; then
+                _gcloud_prompt_project=$CLOUDSDK_CORE_PROJECT
+                return
+            fi
+            local config_dir=${CLOUDSDK_CONFIG:-~/.config/gcloud}
+            local active_config=$CLOUDSDK_ACTIVE_CONFIG_NAME
+            [[ -z "$active_config" ]] && active_config=$(<$config_dir/active_config) 2>/dev/null
             if [[ -z "$active_config" ]]; then
                 _gcloud_prompt_project=
                 return
             fi
-            config_file=~/.config/gcloud/configurations/config_${active_config}
+            local config_file=$config_dir/configurations/config_${active_config}
             _gcloud_prompt_project=$(awk -F'= *' '/^project/{print $2}' "$config_file" 2>/dev/null)
         }
         add-zsh-hook precmd _gcloud_prompt_update
