@@ -257,6 +257,15 @@ if [[ "$TERM_PROGRAM" == "vscode" ]]; then
     RPROMPT=''
 fi
 
+# プロンプトではカーソルを縦棒にし、コマンドの実行中はブロックに戻す。
+# 端末の機能に任せると、Ghostty で直接開いたシェルと tmux の中のシェルで形が揃わないため、zsh 側で決める。
+# tmux は、外側の端末が対応していればこのエスケープシーケンスを中継する
+_cursor_bar()   { print -n '\e[5 q' }
+_cursor_block() { print -n '\e[2 q' }
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd  _cursor_bar
+add-zsh-hook preexec _cursor_block
+
 # Just に移行しよう
 make() {
   if [[ -f "Justfile" || -f "justfile" ]]; then

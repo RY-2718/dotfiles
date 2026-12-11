@@ -43,8 +43,10 @@ copy-on-select = clipboard
 # ssh 先のサーバーは Ghostty の TERM (xterm-ghostty) を知らないので、vim や tmux が
 # "unknown terminal type" で動かない。
 # ssh-terminfo は ssh 先に terminfo を入れ、それに失敗したら ssh-env が TERM を xterm-256color にする。
-# ここに書かなかった機能 (cursor や title) はデフォルトのまま有効になる
-shell-integration-features = ssh-env,ssh-terminfo
+# ここに書かなかった機能 (title など) はデフォルトのまま有効になる。
+# cursor (プロンプトでカーソルを縦棒にする) は tmux の中のシェルには効かないので no-cursor で止め、
+# カーソルの形は .zshrc で決める
+shell-integration-features = ssh-env,ssh-terminfo,no-cursor
 
 # --- キー割り当て ---
 # Opt + Space でどこからでも Ghostty を表示/非表示 (アクセシビリティの許可が要る)
