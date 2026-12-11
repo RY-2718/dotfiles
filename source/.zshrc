@@ -82,6 +82,26 @@ if (( $+commands[mise] )); then
     eval "$(mise activate zsh)"
 fi
 
+# VS Code をディレクトリのワークスペースファイルと profile で開く。
+# 引数が無いか、ディレクトリを1つだけ渡したときは、その直下に *.code-workspace があればそれを開く。
+# 開く先のディレクトリで mise が VSCODE_PROFILE を設定していれば、--profile にその値を渡す。
+# profile はワークスペースファイルに書けないので、ディレクトリごとの値は mise.toml の [env] に書く。
+# 今いるディレクトリではなく開く先のディレクトリの値を使うため、mise env -C で読む。
+# それ以外の呼び方はそのまま code に渡す。素の code を使うときは `command code` と書く
+code() {
+    if (( $# > 1 )) || [[ $# -eq 1 && ! -d $1 ]]; then
+        command code "$@"
+        return
+    fi
+    local dir=${1:-.}
+    local ws=("$dir"/*.code-workspace(N))
+    local profile=
+    if (( $+commands[mise] && $+commands[jq] )); then
+        profile=$(mise env -C "$dir" --json 2>/dev/null | jq -r '.VSCODE_PROFILE // empty')
+    fi
+    command code ${profile:+--profile "$profile"} "${ws[1]:-$dir}"
+}
+
 # git の diff を delta で表示する。
 # .gitconfig の core.pager に書くと delta のないマシンで git が壊れるので、あるときだけ環境変数で指定する
 if (( $+commands[delta] )); then
